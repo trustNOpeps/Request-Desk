@@ -46,6 +46,22 @@ with sync_playwright() as p:
             page.wait_for_function("document.getElementById('count').textContent === '1'")
             assert page.locator('#count').inner_text()=='1'
             with page.expect_download() as d:
+                page.locator('#xlsx').click()
+            book=pathlib.Path(tmp)/'evaluation.xlsx'
+            d.value.save_as(book)
+            import zipfile
+            with zipfile.ZipFile(book) as z:
+                assert z.testzip() is None and 'xl/workbook.xml' in z.namelist()
+            with page.expect_download() as d:
+                page.locator('#xlsxitems').click()
+            book=pathlib.Path(tmp)/'items.xlsx'
+            d.value.save_as(book)
+            page.locator('#importcsv').set_input_files(book)
+            page.wait_for_function("document.getElementById('eligible').textContent === '0'")
+            assert page.locator('#count').inner_text()=='1'
+            page.locator('#restore').set_input_files(path)
+            page.wait_for_function("document.getElementById('eligible').textContent === '1'")
+            with page.expect_download() as d:
                 page.locator('#comparisoncsv').click()
             csv=pathlib.Path(tmp)/'eval.csv'
             d.value.save_as(csv)
@@ -61,7 +77,12 @@ with sync_playwright() as p:
         page.locator('#sample').click()
         assert page.locator('#eligible').inner_text()=='2'
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
+        page.emulate_media(media='print')
+        page.evaluate("window.print=()=>{window.__printed=document.getElementById('printsheet').innerText}")
+        page.locator('#print').evaluate('(el)=>el.click()')
+        assert 'REQUEST DESK / RFQ DRAFT' in page.evaluate('window.__printed')
+        page.emulate_media(media='screen')
         assert not errors,errors
-        print('PASS viewport',width,'RFQ, supplier, quote, select, persistence, backup, CSV, demo',flush=True)
+        print('PASS viewport',width,'RFQ, supplier, quote, select, persistence, backup, CSV, XLSX, print content, demo',flush=True)
         c.close()
     browser.close()
