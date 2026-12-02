@@ -1,5 +1,5 @@
 from playwright.sync_api import sync_playwright
-import json, tempfile, pathlib, time, urllib.request
+import json, tempfile, pathlib, time, urllib.request, shutil
 for i in range(20):
     try:
         urllib.request.urlopen('http://127.0.0.1:8000').close()
@@ -7,7 +7,7 @@ for i in range(20):
     except Exception:
         time.sleep(.5)
 with sync_playwright() as p:
-    browser=p.chromium.launch()
+    browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
     for width in (320,390,768,1440):
         c=browser.new_context(viewport={'width':width,'height':900},accept_downloads=True)
         page=c.new_page()
@@ -43,6 +43,7 @@ with sync_playwright() as p:
             page.locator('#new').click()
             assert page.locator('#count').inner_text()=='0'
             page.locator('#restore').set_input_files(path)
+            page.wait_for_function("document.getElementById('count').textContent === '1'")
             assert page.locator('#count').inner_text()=='1'
             with page.expect_download() as d:
                 page.locator('#comparisoncsv').click()
@@ -54,6 +55,7 @@ with sync_playwright() as p:
             csv=pathlib.Path(tmp)/'items.csv'
             d.value.save_as(csv)
             page.locator('#importcsv').set_input_files(csv)
+            page.wait_for_function("document.getElementById('eligible').textContent === '0'")
             assert page.locator('#count').inner_text()=='1'
             assert page.locator('#eligible').inner_text()=='0'
         page.locator('#sample').click()
